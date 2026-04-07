@@ -1,0 +1,121 @@
+---
+export interface Props {
+  title: string;
+  showShell?: boolean;
+}
+const { title, showShell = true } = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title} — CobraDiario</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>" />
+  <link rel="stylesheet" href="/styles/global.css" />
+</head>
+<body>
+  {showShell ? (
+    <div class="app-shell" id="app-shell">
+
+      <!-- Topbar -->
+      <header class="topbar">
+        <a href="/" class="topbar-brand">
+          <span class="brand-dot">◈</span> CobraDiario
+        </a>
+        <div class="topbar-right">
+          <button class="btn-theme" id="theme-toggle" title="Cambiar tema">🌙</button>
+          <div class="user-pill" id="user-pill" style="display:none">
+            <div class="user-avatar" id="user-initials">--</div>
+            <div>
+              <div class="user-name" id="user-name">—</div>
+              <div class="user-rol" id="user-rol">—</div>
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="logout-btn" style="display:none">↩ Salir</button>
+        </div>
+      </header>
+
+      <!-- Sidebar: solo se muestra si hay sesión activa (lo controla JS) -->
+      <aside class="sidebar" id="main-sidebar" style="display:none">
+        <!-- El contenido del sidebar lo inyecta CADA PÁGINA según su contexto -->
+        <div id="sidebar-nav-content"></div>
+        <div class="sidebar-spacer"></div>
+        <button class="sidebar-item" id="sidebar-logout" style="color:var(--col-red)">
+          <span class="icon">↩</span> Cerrar Sesión
+        </button>
+      </aside>
+
+      <main class="main-content" id="main-content">
+        <slot />
+      </main>
+    </div>
+  ) : (
+    <div class="app-shell no-sidebar">
+      <header class="topbar">
+        <a href="/" class="topbar-brand">
+          <span class="brand-dot">◈</span> CobraDiario
+        </a>
+        <div class="topbar-right">
+          <button class="btn-theme" id="theme-toggle" title="Cambiar tema">🌙</button>
+        </div>
+      </header>
+      <main class="main-content"><slot /></main>
+    </div>
+  )}
+
+  <script>
+    // ── Tema persistente ──────────────────────────────────────────────────────
+    const savedTheme = localStorage.getItem('cd_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    const themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) {
+      themeBtn.textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+      themeBtn.addEventListener('click', () => {
+        const cur  = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('cd_theme', next);
+        themeBtn.textContent = next === 'dark' ? '🌙' : '☀️';
+      });
+    }
+
+    // ── Auth: topbar user pill + botón salir ──────────────────────────────────
+    // El sidebar en sí lo construye CADA PÁGINA (admin/cobrador)
+    // El layout solo muestra nombre/rol en topbar y botón cerrar sesión
+    function getAuth() {
+      try { return JSON.parse(localStorage.getItem('cobradiario_auth') || 'null'); } catch { return null; }
+    }
+
+    const auth = getAuth();
+
+    if (auth?.token) {
+      const userPill = document.getElementById('user-pill');
+      const userName = document.getElementById('user-name');
+      const userRol  = document.getElementById('user-rol');
+      const userInit = document.getElementById('user-initials');
+      const logoutBtn = document.getElementById('logout-btn');
+
+      if (userPill)  userPill.style.display  = 'flex';
+      if (logoutBtn) logoutBtn.style.display = 'inline-flex';
+      if (userName)  userName.textContent = auth.nombre || '—';
+      if (userRol) {
+        userRol.textContent = auth.rol?.toUpperCase() || '—';
+        userRol.style.color = auth.rol === 'admin' ? 'var(--col-amber)' : 'var(--col-blue)';
+      }
+      if (userInit) {
+        const parts = (auth.nombre || 'US').split(' ');
+        userInit.textContent = (parts[0][0] + (parts[1]?.[0] || parts[0][1] || '')).toUpperCase();
+      }
+
+      function logout() {
+        localStorage.removeItem('cobradiario_auth');
+        window.location.href = '/';
+      }
+      logoutBtn?.addEventListener('click', logout);
+      document.getElementById('sidebar-logout')?.addEventListener('click', logout);
+    }
+  </script>
+</body>
+</html>

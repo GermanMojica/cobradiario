@@ -1,0 +1,136 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+---
+<MainLayout title="Consulta Cliente" showShell={false}>
+  <div style="max-width:800px;margin:0 auto;padding:1.5rem">
+    <a href="/" class="btn btn-ghost btn-sm" style="margin-bottom:1.5rem">← Volver</a>
+
+    <!-- Búsqueda -->
+    <div id="search-section">
+      <div class="card" style="max-width:420px;margin:0 auto;text-align:center;padding:2.5rem">
+        <div style="font-size:2.2rem;margin-bottom:.75rem">👤</div>
+        <h1 style="font-size:1.4rem;margin-bottom:.4rem">Consulta tu Saldo</h1>
+        <p class="txt-muted txt-sm" style="margin-bottom:1.75rem">Ingresa tu cédula de identidad para ver tu estado de cuenta</p>
+        <div id="search-err" class="alert alert-error" style="display:none"></div>
+        <form id="search-form" style="display:flex;flex-direction:column;gap:.9rem">
+          <div class="form-group">
+            <label class="form-label">Cédula de Identidad</label>
+            <input type="text" id="cedula-input" class="form-input mono" placeholder="V-12345678" autocomplete="off" style="font-size:1.1rem;text-align:center;letter-spacing:.05em" />
+          </div>
+          <button type="submit" id="search-btn" class="btn btn-success" style="justify-content:center;padding:.8rem">Consultar</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Resultado -->
+    <div id="result-section" style="display:none" class="fade-in">
+      <div id="result-header"></div>
+      <div id="result-prestamos"></div>
+    </div>
+  </div>
+</MainLayout>
+
+<script>
+  import { authApi, formatCOP, formatDate } from '../../lib/api.ts';
+  import type { ClienteSaldo, Prestamo } from '../../lib/api.ts';
+
+  document.getElementById('search-form')!.addEventListener('submit', async e => {
+    e.preventDefault();
+    const cedula = (document.getElementById('cedula-input') as HTMLInputElement).value.trim();
+    if (!cedula) return;
+    const btn = document.getElementById('search-btn') as HTMLButtonElement;
+    const err = document.getElementById('search-err')!;
+    btn.disabled = true; btn.textContent = 'Consultando...'; err.style.display = 'none';
+    const { data, error } = await authApi.consultaCliente(cedula);
+    btn.disabled = false; btn.textContent = 'Consultar';
+    if (error || !data) { err.textContent = error || 'No encontrado'; err.style.display = 'block'; return; }
+    showResult(data);
+  });
+
+  function showResult(d: ClienteSaldo) {
+    document.getElementById('search-section')!.style.display = 'none';
+    document.getElementById('result-section')!.style.display = 'block';
+    const porcentaje = d.saldo_total_pendiente > 0 && (d.total_abonado + d.saldo_total_pendiente) > 0
+      ? (d.total_abonado / (d.total_abonado + d.saldo_total_pendiente) * 100) : 0;
+
+    document.getElementById('result-header')!.innerHTML = `
+      <div class="card" style="margin-bottom:1rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem">
+          <div style="display:flex;align-items:center;gap:1rem">
+            <div style="width:50px;height:50px;border-radius:50%;background:var(--col-blue-dim);border:1px solid rgba(64,152,247,.3);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:.9rem;color:var(--col-blue)">
+              ${d.nombre[0]}${d.apellido[0]}
+            </div>
+            <div>
+              <h2 style="font-size:1.2rem;margin-bottom:.15rem">${d.nombre} ${d.apellido}</h2>
+              <div class="mono txt-muted txt-sm">C.I. ${d.cedula}</div>
+            </div>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="resetSearch()">← Nueva consulta</button>
+        </div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          <div class="kpi-card kpi-red"><div class="kpi-label">Saldo Pendiente</div><div class="kpi-value">${formatCOP(d.saldo_total_pendiente)}</div></div>
+          <div class="kpi-card kpi-green"><div class="kpi-label">Total Abonado</div><div class="kpi-value">${formatCOP(d.total_abonado)}</div></div>
+          <div class="kpi-card kpi-blue"><div class="kpi-label">Préstamos</div><div class="kpi-value">${d.prestamos.length}</div></div>
+        </div>
+        ${d.total_abonado > 0 ? `
+          <div style="margin-top:1rem">
+            <div style="display:flex;justify-content:space-between;margin-bottom:.35rem;font-size:.8rem;color:var(--txt-secondary)">
+              <span>Progreso global</span>
+              <span class="mono">${porcentaje.toFixed(1)}%</span>
+            </div>
+            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${Math.min(porcentaje,100)}%"></div></div>
+          </div>` : ''}
+      </div>
+    `;
+
+    document.getElementById('result-prestamos')!.innerHTML = d.prestamos.map((p, i) => {
+      const pct = p.total_abonado && p.saldo_total ? (p.total_abonado / p.saldo_total * 100) : 0;
+      return `
+        <div class="card slide-up" style="margin-bottom:.9rem;animation-delay:${i*0.07}s">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+            <div>
+              <span class="mono txt-muted txt-sm">Préstamo #${p.id}</span>
+              <span class="badge badge-${p.estado}" style="margin-left:.5rem">${p.estado.toUpperCase()}</span>
+            </div>
+            <span class="mono txt-xs txt-muted">${formatDate(p.fecha_inicio)}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.75rem;background:var(--bg-surface);border-radius:var(--r-md);padding:.9rem;margin-bottom:1rem">
+            <div><div class="txt-xs txt-muted" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:.15rem">Capital</div><div class="mono txt-sm">${formatCOP(p.monto_base)}</div></div>
+            <div><div class="txt-xs txt-muted" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:.15rem">Interés</div><div class="mono txt-sm" style="color:var(--col-amber)">${p.tasa_interes}%</div></div>
+            <div><div class="txt-xs txt-muted" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:.15rem">Cuota</div><div class="mono txt-sm" style="color:var(--col-blue)">${formatCOP(p.monto_cuota)}</div></div>
+            <div><div class="txt-xs txt-muted" style="text-transform:uppercase;letter-spacing:.05em;margin-bottom:.15rem">Pendiente</div><div class="mono txt-sm" style="color:var(--col-red)">${formatCOP(p.saldo_pendiente)}</div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--txt-secondary);margin-bottom:.3rem">
+              <span>${formatCOP(p.total_abonado || 0)} pagado</span>
+              <span class="mono" style="color:var(--col-green)">${pct.toFixed(1)}%</span>
+            </div>
+            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${Math.min(pct,100)}%"></div></div>
+          </div>
+          ${(p.pagos?.length || 0) > 0 ? `
+            <details style="margin-top:.9rem">
+              <summary style="cursor:pointer;font-size:.85rem;color:var(--txt-secondary);padding:.3rem 0;user-select:none">📋 Ver ${p.pagos!.length} abono(s)</summary>
+              <div class="table-wrap" style="margin-top:.6rem">
+                <table>
+                  <thead><tr><th>#</th><th>Fecha</th><th>Monto</th></tr></thead>
+                  <tbody>${p.pagos!.slice().reverse().map((pg, j) => `
+                    <tr>
+                      <td class="mono txt-muted txt-xs">${p.pagos!.length - j}</td>
+                      <td class="mono txt-xs">${formatDate(pg.fecha_pago)}</td>
+                      <td class="mono txt-sm" style="color:var(--col-green)">${formatCOP(pg.monto_abonado)}</td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </details>` : '<p class="txt-muted txt-xs" style="margin-top:.75rem">Sin abonos registrados aún</p>'}
+        </div>
+      `;
+    }).join('') || '<div class="card" style="text-align:center;padding:2rem;color:var(--txt-secondary)">Sin préstamos activos</div>';
+  }
+
+  (window as any).resetSearch = () => {
+    document.getElementById('search-section')!.style.display = 'block';
+    document.getElementById('result-section')!.style.display = 'none';
+    (document.getElementById('cedula-input') as HTMLInputElement).value = '';
+  };
+</script>

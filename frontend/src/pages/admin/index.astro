@@ -1,0 +1,822 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+---
+<MainLayout title="Admin" showShell={false}>
+
+<!-- ════════════ LOGIN ════════════ -->
+<div id="login-panel">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:1.5rem">
+    <a href="/" class="btn btn-ghost btn-sm" style="align-self:flex-start;margin-bottom:1rem">← Volver</a>
+    <div class="card" style="max-width:380px;width:100%;text-align:center">
+      <div style="font-size:2rem;margin-bottom:.5rem">⚡</div>
+      <h1 style="font-size:1.35rem;margin-bottom:.25rem">Panel Administrador</h1>
+      <p class="txt-muted txt-sm" style="margin-bottom:1.5rem">Acceso exclusivo para administradores</p>
+      <div id="login-err" class="alert alert-error" style="display:none;margin-bottom:.75rem"></div>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:.85rem;text-align:left">
+        <div class="form-group">
+          <label class="form-label">Usuario</label>
+          <input type="text" id="u-user" class="form-input" placeholder="admin" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contraseña</label>
+          <input type="password" id="u-pass" class="form-input" placeholder="••••••••" />
+        </div>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="justify-content:center;padding:.8rem">Ingresar</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SHELL CON SIDEBAR (se activa tras login) ════════════ -->
+<div id="admin-shell" style="display:none">
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <a href="/" class="topbar-brand">
+        <span class="brand-dot">◈</span> CobraDiario
+      </a>
+      <div class="topbar-right">
+        <button class="btn-theme" id="theme-toggle" title="Cambiar tema">🌙</button>
+        <div class="user-pill" id="user-pill">
+          <div class="user-avatar" id="user-initials">--</div>
+          <div>
+            <div class="user-name" id="user-name">—</div>
+            <div class="user-rol" id="user-rol">—</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="logout-btn">↩ Salir</button>
+      </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="admin-sidebar">
+      <div id="sidebar-nav-content"></div>
+      <div class="sidebar-spacer"></div>
+      <button class="sidebar-item" onclick="doLogout()" style="color:var(--col-red)">
+        <span class="icon">↩</span> Cerrar Sesión
+      </button>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- ════════════ DASHBOARD ════════════ -->
+      <div id="dash-panel">
+        <!-- Cabecera dinámica: título + botón de acción -->
+        <div class="page-header">
+          <h1 id="tab-title">Dashboard</h1>
+          <div id="tab-actions"></div>
+        </div>
+
+        <!-- Paneles de cada sección (uno visible a la vez) -->
+        <div id="tab-dashboard">
+          <div id="kpi-area">
+            <div class="loading"><div class="spinner"></div> Cargando estadísticas...</div>
+          </div>
+        </div>
+
+        <div id="tab-clientes" style="display:none">
+          <div id="cl-msg"></div>
+          <div id="cl-area">
+            <div class="loading"><div class="spinner"></div> Cargando clientes...</div>
+          </div>
+        </div>
+
+        <div id="tab-prestamos" style="display:none">
+          <div id="pr-area">
+            <div class="loading"><div class="spinner"></div> Cargando préstamos...</div>
+          </div>
+        </div>
+
+        <div id="tab-cobradores" style="display:none">
+          <div id="co-msg"></div>
+          <div id="co-area">
+            <div class="loading"><div class="spinner"></div> Cargando cobradores...</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ════════════ MODALES ════════════ -->
+
+<!-- Modal Cliente -->
+<div id="modal-cliente" class="modal-backdrop" style="display:none">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3 id="mc-title">Nuevo Cliente</h3>
+      <button class="btn btn-ghost btn-icon" onclick="closeModal('modal-cliente')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mc-err" class="alert alert-error" style="display:none;margin-bottom:.75rem"></div>
+      <input type="hidden" id="mc-id" />
+      <div class="section-title">Datos Personales</div>
+      <div class="form-grid-2">
+        <div class="form-group"><label class="form-label">Cédula *</label><input type="text" id="mc-cedula" class="form-input" /></div>
+        <div class="form-group"><label class="form-label">Nombre *</label><input type="text" id="mc-nombre" class="form-input" /></div>
+        <div class="form-group"><label class="form-label">Apellido *</label><input type="text" id="mc-apellido" class="form-input" /></div>
+        <div class="form-group"><label class="form-label">Teléfono</label><input type="text" id="mc-telefono" class="form-input" /></div>
+        <div class="form-group" style="grid-column:1/-1"><label class="form-label">Dirección</label><input type="text" id="mc-direccion" class="form-input" /></div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Cobrador Asignado</label>
+          <select id="mc-cobrador" class="form-input form-select"><option value="">Sin asignar</option></select>
+        </div>
+      </div>
+      <hr class="divider"/>
+      <div class="section-title">Notas</div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">📌 Notas Admin <span class="txt-xs txt-muted">(instrucciones al cobrador)</span></label>
+          <textarea id="mc-notas-admin" class="form-input form-textarea" placeholder="Horario de cobro, restricciones..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">📝 Notas Cobrador</label>
+          <textarea id="mc-notas-cobrador" class="form-input form-textarea" placeholder="Novedades del campo..."></textarea>
+        </div>
+      </div>
+      <div id="mc-prestamo-wrap">
+        <hr class="divider"/>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">
+          <div class="section-title" style="margin:0;border:none;padding:0">Primer Préstamo</div>
+          <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;font-size:.85rem;font-weight:500">
+            <input type="checkbox" id="mc-crear-p" style="width:15px;height:15px" />
+            Crear junto con el cliente
+          </label>
+        </div>
+        <div id="mc-prestamo-form" style="display:none">
+          <div class="form-grid-2">
+            <div class="form-group"><label class="form-label">Capital (COP) *</label><input type="number" id="mc-p-monto" class="form-input" placeholder="500000" min="0" step="1000"/></div>
+            <div class="form-group"><label class="form-label">Tasa % *</label><input type="number" id="mc-p-tasa" class="form-input" placeholder="20" min="0" step="0.5"/></div>
+            <div class="form-group"><label class="form-label">N° Cuotas</label><input type="number" id="mc-p-cuotas" class="form-input" value="30" min="1"/></div>
+            <div class="form-group"><label class="form-label">Notas</label><input type="text" id="mc-p-notas" class="form-input"/></div>
+          </div>
+          <div id="mc-calc" class="calc-preview" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-cliente')">Cancelar</button>
+      <button class="btn btn-primary" id="mc-save">Guardar Cliente</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalle Cliente -->
+<div id="modal-det" class="modal-backdrop" style="display:none">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Detalle del Cliente</h3>
+      <button class="btn btn-ghost btn-icon" onclick="closeModal('modal-det')">✕</button>
+    </div>
+    <div class="modal-body" id="det-body">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-det')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Cobrador/Usuario -->
+<div id="modal-cobrador" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="mco-title">Nuevo Cobrador</h3>
+      <button class="btn btn-ghost btn-icon" onclick="closeModal('modal-cobrador')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mco-err" class="alert alert-error" style="display:none;margin-bottom:.75rem"></div>
+      <input type="hidden" id="mco-id" />
+      <div class="form-grid-2">
+        <div class="form-group"><label class="form-label">Username *</label><input type="text" id="mco-user" class="form-input"/></div>
+        <div class="form-group"><label class="form-label">Nombre Completo *</label><input type="text" id="mco-nombre" class="form-input"/></div>
+        <div class="form-group">
+          <label class="form-label">Contraseña <span id="mco-pass-hint" class="txt-xs txt-muted"></span></label>
+          <input type="password" id="mco-pass" class="form-input" placeholder="Mín. 6 caracteres"/>
+        </div>
+        <div class="form-group"><label class="form-label">Rol</label>
+          <select id="mco-rol" class="form-input form-select">
+            <option value="cobrador">Cobrador</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Notas del Admin</label>
+          <textarea id="mco-notas" class="form-input form-textarea" placeholder="Zona de cobro, horario..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-cobrador')">Cancelar</button>
+      <button class="btn btn-primary" id="mco-save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Préstamo -->
+<div id="modal-prestamo" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Nuevo Préstamo</h3>
+      <button class="btn btn-ghost btn-icon" onclick="closeModal('modal-prestamo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mp-err" class="alert alert-error" style="display:none;margin-bottom:.75rem"></div>
+      <div class="form-grid-2">
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Cliente *</label>
+          <select id="mp-cliente" class="form-input form-select"><option value="">Seleccionar cliente...</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Capital (COP) *</label><input type="number" id="mp-monto" class="form-input" placeholder="500000" min="0" step="1000"/></div>
+        <div class="form-group"><label class="form-label">Tasa % *</label><input type="number" id="mp-tasa" class="form-input" placeholder="20" min="0" step="0.5"/></div>
+        <div class="form-group"><label class="form-label">N° Cuotas</label><input type="number" id="mp-cuotas" class="form-input" value="30" min="1"/></div>
+        <div class="form-group"><label class="form-label">Notas</label><input type="text" id="mp-notas" class="form-input"/></div>
+      </div>
+      <div id="mp-calc" class="calc-preview" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-prestamo')">Cancelar</button>
+      <button class="btn btn-success" id="mp-save">Crear Préstamo</button>
+    </div>
+  </div>
+</div>
+
+</MainLayout>
+
+<script>
+import { authApi, adminApi, formatCOP, formatDateShort, calcPrestamo } from '../../lib/api.ts';
+import type { Cliente, Usuario } from '../../lib/api.ts';
+
+/* ─── helpers auth ─────────────────────────────────────────────────────── */
+const getAuth = () => { try { return JSON.parse(localStorage.getItem('cobradiario_auth') || 'null'); } catch { return null; } };
+const saveAuth = (d: any) => localStorage.setItem('cobradiario_auth', JSON.stringify(d));
+
+let token = '';
+let cacheClientes: Cliente[]  = [];
+let cacheUsuarios: Usuario[]  = [];
+let cachePrestamos: any[]     = [];
+
+/* ─── Tema ──────────────────────────────────────────────────────────────── */
+function initTheme() {
+  const saved = localStorage.getItem('cd_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+    btn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('cd_theme', next);
+      btn.textContent = next === 'dark' ? '🌙' : '☀️';
+    });
+  }
+}
+
+/* ─── Logout ────────────────────────────────────────────────────────────── */
+function doLogout() {
+  localStorage.removeItem('cobradiario_auth');
+  window.location.href = '/';
+}
+(window as any).doLogout = doLogout;
+
+/* ─── sidebar inyectar navegación ───────────────────────────────────────── */
+function construirSidebar() {
+  const nav = document.getElementById('sidebar-nav-content');
+  if (!nav) return;
+  nav.innerHTML = `
+    <div class="sidebar-section-label">Administración</div>
+    <button class="sidebar-item" data-tab="dashboard"  onclick="irTab('dashboard')"><span class="icon">📊</span> Dashboard</button>
+    <button class="sidebar-item" data-tab="clientes"   onclick="irTab('clientes')"><span class="icon">👥</span> Clientes</button>
+    <button class="sidebar-item" data-tab="prestamos"  onclick="irTab('prestamos')"><span class="icon">💳</span> Préstamos</button>
+    <button class="sidebar-item" data-tab="cobradores" onclick="irTab('cobradores')"><span class="icon">👤</span> Cobradores</button>
+  `;
+  marcarTab('dashboard');
+}
+
+function marcarTab(tab: string) {
+  document.querySelectorAll('#sidebar-nav-content .sidebar-item').forEach(el => {
+    el.classList.toggle('active', (el as HTMLElement).dataset.tab === tab);
+  });
+}
+
+/* ─── cambiar panel ─────────────────────────────────────────────────────── */
+const TITULO: Record<string,string> = {
+  dashboard: 'Dashboard', clientes: 'Clientes', prestamos: 'Préstamos', cobradores: 'Cobradores'
+};
+
+(window as any).irTab = (tab: string) => {
+  ['dashboard','clientes','prestamos','cobradores'].forEach(t => {
+    const el = document.getElementById(`tab-${t}`);
+    if (el) el.style.display = 'none';
+  });
+  const panel = document.getElementById(`tab-${tab}`);
+  if (panel) panel.style.display = 'block';
+  const t = document.getElementById('tab-title');
+  if (t) t.textContent = TITULO[tab] || tab;
+  marcarTab(tab);
+  renderAccion(tab);
+};
+
+function renderAccion(tab: string) {
+  const el = document.getElementById('tab-actions')!;
+  if (!el) return;
+  const ACCIONES: Record<string,string> = {
+    dashboard:  `<button class="btn btn-ghost btn-sm" id="btn-export">⬇ Exportar Excel</button>`,
+    clientes:   `<button class="btn btn-primary btn-sm" id="btn-new-cl">+ Nuevo Cliente</button>`,
+    prestamos:  `<button class="btn btn-primary btn-sm" id="btn-new-pr">+ Nuevo Préstamo</button>`,
+    cobradores: `<button class="btn btn-primary btn-sm" id="btn-new-co">+ Nuevo Cobrador</button>`,
+  };
+  el.innerHTML = ACCIONES[tab] || '';
+  document.getElementById('btn-export') ?.addEventListener('click', exportarExcel);
+  document.getElementById('btn-new-cl')?.addEventListener('click', () => abrirCliente());
+  document.getElementById('btn-new-pr')?.addEventListener('click', () => abrirPrestamo());
+  document.getElementById('btn-new-co')?.addEventListener('click', () => abrirCobrador());
+}
+
+/* ─── init ──────────────────────────────────────────────────────────────── */
+const auth = getAuth();
+if (auth?.token && auth?.rol === 'admin') {
+  token = auth.token;
+  arrancar();
+}
+
+/* ─── Login ─────────────────────────────────────────────────────────────── */
+document.getElementById('login-form')!.addEventListener('submit', async e => {
+  e.preventDefault();
+  const u   = (document.getElementById('u-user') as HTMLInputElement).value.trim();
+  const p   = (document.getElementById('u-pass') as HTMLInputElement).value;
+  const btn = document.getElementById('login-btn') as HTMLButtonElement;
+  const err = document.getElementById('login-err')!;
+  btn.disabled = true; btn.textContent = 'Verificando...'; err.style.display = 'none';
+  const { data, error } = await authApi.login(u, p);
+  btn.disabled = false; btn.textContent = 'Ingresar';
+  if (error || !data) { err.textContent = error || 'Error'; err.style.display = 'block'; return; }
+  if (data.rol !== 'admin') { err.textContent = 'Solo administradores tienen acceso'; err.style.display = 'block'; return; }
+  token = data.access_token;
+  saveAuth({ token, rol: data.rol, nombre: data.nombre, user_id: data.user_id });
+  window.location.reload();
+});
+
+/* ─── arrancar panel ────────────────────────────────────────────────────── */
+async function arrancar() {
+  document.getElementById('login-panel')!.style.display = 'none';
+  document.getElementById('admin-shell')!.style.display = 'block';
+  
+  initTheme();
+  construirSidebar();
+  
+  // User info
+  const auth = getAuth();
+  if (auth) {
+    document.getElementById('user-name')!.textContent = auth.nombre || '—';
+    const rolEl = document.getElementById('user-rol')!;
+    rolEl.textContent = auth.rol?.toUpperCase() || '—';
+    rolEl.style.color = 'var(--col-amber)';
+    const parts = (auth.nombre || 'US').split(' ');
+    document.getElementById('user-initials')!.textContent = (parts[0][0] + (parts[1]?.[0] || parts[0][1] || '')).toUpperCase();
+  }
+  
+  document.getElementById('logout-btn')?.addEventListener('click', doLogout);
+  
+  renderAccion('dashboard');
+  await Promise.all([cargarDashboard(), cargarClientes(), cargarCobradores(), cargarPrestamos()]);
+}
+
+/* ─── DASHBOARD ─────────────────────────────────────────────────────────── */
+async function cargarDashboard() {
+  const area = document.getElementById('kpi-area')!;
+  const { data, error } = await adminApi.getDashboard(token);
+  if (error || !data) {
+    area.innerHTML = `<div class="alert alert-error">Error al cargar dashboard: ${error}</div>`;
+    return;
+  }
+  const kpis = [
+    { lbl:'Total Prestado',        val:formatCOP(data.total_prestado),        color:'blue',   icon:'💵', sub:'Capital desembolsado' },
+    { lbl:'Capital en Calle',       val:formatCOP(data.capital_en_calle),      color:'amber',  icon:'🔄', sub:'Saldo pendiente' },
+    { lbl:'Ganancias Proyectadas',  val:formatCOP(data.ganancias_proyectadas), color:'green',  icon:'📈', sub:'Intereses a cobrar' },
+    { lbl:'Cobros Hoy',             val:formatCOP(data.cobros_hoy),            color:'green',  icon:'✅', sub:new Date().toLocaleDateString('es-CO') },
+    { lbl:'Clientes Activos',       val:String(data.total_clientes),           color:'blue',   icon:'👥', sub:'' },
+    { lbl:'Cobradores Activos',     val:String(data.total_cobradores),         color:'blue',   icon:'👤', sub:'' },
+    { lbl:'Préstamos Activos',      val:String(data.prestamos_activos),        color:'amber',  icon:'📋', sub:'' },
+    { lbl:'Completados',            val:String(data.prestamos_completados),    color:'purple', icon:'🏁', sub:'' },
+  ];
+  area.innerHTML = `<div class="kpi-grid">${kpis.map(k => `
+    <div class="kpi-card kpi-${k.color}">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-label">${k.lbl}</div>
+      <div class="kpi-value">${k.val}</div>
+      ${k.sub ? `<div class="kpi-sub">${k.sub}</div>` : ''}
+    </div>`).join('')}</div>`;
+}
+
+/* ─── CLIENTES ──────────────────────────────────────────────────────────── */
+async function cargarClientes() {
+  const area = document.getElementById('cl-area')!;
+  const { data, error } = await adminApi.getClientes(token);
+  if (error || !data) {
+    area.innerHTML = `<div class="alert alert-error">Error: ${error}</div>`; return;
+  }
+  cacheClientes = data;
+  const sel = document.getElementById('mp-cliente') as HTMLSelectElement;
+  if (sel) sel.innerHTML = '<option value="">Seleccionar cliente...</option>' +
+    data.map(c => `<option value="${c.id}">${c.nombre} ${c.apellido} — ${c.cedula}</option>`).join('');
+
+  if (!data.length) {
+    area.innerHTML = `<div class="card" style="text-align:center;padding:2.5rem;color:var(--txt-secondary)">Sin clientes registrados.<br><button class="btn btn-primary btn-sm" style="margin-top:.75rem" onclick="abrirCliente()">+ Crear cliente</button></div>`;
+    return;
+  }
+  pintarTablaClientes(data);
+}
+
+function pintarTablaClientes(lista: Cliente[]) {
+  const area = document.getElementById('cl-area')!;
+  area.innerHTML = `
+    <div style="margin-bottom:.85rem">
+      <input type="text" id="cl-q" class="form-input" placeholder="🔍 Buscar por nombre o cédula..." style="max-width:300px"/>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Cédula</th><th>Nombre</th><th>Teléfono</th><th>Cobrador</th><th>Notas Admin</th><th>Estado</th><th>Acciones</th>
+        </tr></thead>
+        <tbody id="cl-tbody">${rowsCliente(lista)}</tbody>
+      </table>
+    </div>`;
+  document.getElementById('cl-q')?.addEventListener('input', e => {
+    const q = (e.target as HTMLInputElement).value.toLowerCase();
+    const f = cacheClientes.filter(c => `${c.nombre} ${c.apellido} ${c.cedula}`.toLowerCase().includes(q));
+    const tb = document.getElementById('cl-tbody');
+    if (tb) tb.innerHTML = rowsCliente(f);
+  });
+}
+
+function rowsCliente(lista: Cliente[]): string {
+  return lista.map(c => `<tr>
+    <td class="mono txt-sm">${c.cedula}</td>
+    <td><strong>${c.nombre} ${c.apellido}</strong></td>
+    <td class="txt-sm txt-muted">${c.telefono || '—'}</td>
+    <td class="txt-sm">${(c as any).cobrador?.nombre_completo || '<span class="txt-muted">Sin asignar</span>'}</td>
+    <td class="wrap txt-sm txt-muted" style="max-width:150px">${c.notas_admin ? c.notas_admin.slice(0,50)+(c.notas_admin.length>50?'…':'') : '—'}</td>
+    <td><span class="badge ${c.activo?'badge-activo':'badge-inactivo'}">${c.activo?'Activo':'Inactivo'}</span></td>
+    <td><div style="display:flex;gap:.3rem">
+      <button class="btn btn-ghost btn-xs" onclick="verCliente(${c.id})">👁</button>
+      <button class="btn btn-ghost btn-xs" onclick="editarCliente(${c.id})">✏️</button>
+      <button class="btn btn-danger btn-xs" onclick="borrarCliente(${c.id},'${c.nombre} ${c.apellido}')">🗑</button>
+    </div></td>
+  </tr>`).join('');
+}
+
+/* ─── COBRADORES ────────────────────────────────────────────────────────── */
+async function cargarCobradores() {
+  const area = document.getElementById('co-area')!;
+  const { data, error } = await adminApi.getUsuarios(token);
+  if (error || !data) {
+    area.innerHTML = `<div class="alert alert-error">Error: ${error}</div>`; return;
+  }
+  cacheUsuarios = data;
+  syncSelectCobrador();
+  if (!data.length) {
+    area.innerHTML = `<div class="card" style="text-align:center;padding:2.5rem;color:var(--txt-secondary)">Sin usuarios registrados.</div>`;
+    return;
+  }
+  area.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Username</th><th>Nombre</th><th>Rol</th><th>Notas</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>${data.map(u => `<tr>
+          <td class="mono">${u.username}</td>
+          <td><strong>${u.nombre_completo}</strong></td>
+          <td><span class="badge badge-${u.rol}">${u.rol.toUpperCase()}</span></td>
+          <td class="wrap txt-sm txt-muted" style="max-width:150px">${u.notas_admin ? u.notas_admin.slice(0,50)+(u.notas_admin.length>50?'…':'') : '—'}</td>
+          <td><span class="badge ${u.activo?'badge-activo':'badge-inactivo'}">${u.activo?'Activo':'Inactivo'}</span></td>
+          <td><div style="display:flex;gap:.3rem">
+            <button class="btn btn-ghost btn-xs" onclick="editarCobrador(${u.id})">✏️</button>
+            ${u.rol !== 'admin'
+              ? `<button class="btn btn-danger btn-xs" onclick="borrarCobrador(${u.id},'${u.nombre_completo}')">🗑</button>`
+              : `<span title="Admin protegido" style="padding:.25rem .4rem;opacity:.4;cursor:default">🔒</span>`}
+          </div></td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function syncSelectCobrador(sel?: number | null) {
+  const el = document.getElementById('mc-cobrador') as HTMLSelectElement;
+  if (!el) return;
+  const lista = cacheUsuarios.filter(u => u.rol === 'cobrador' && u.activo === 1);
+  el.innerHTML = '<option value="">Sin asignar</option>' +
+    lista.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected':''}>${u.nombre_completo}</option>`).join('');
+}
+
+/* ─── PRÉSTAMOS ─────────────────────────────────────────────────────────── */
+async function cargarPrestamos() {
+  const area = document.getElementById('pr-area')!;
+  const { data, error } = await adminApi.getPrestamos(token);
+  if (error || !data) {
+    area.innerHTML = `<div class="alert alert-error">Error: ${error}</div>`; return;
+  }
+  cachePrestamos = data as any[];
+  if (!(data as any[]).length) {
+    area.innerHTML = `<div class="card" style="text-align:center;padding:2.5rem;color:var(--txt-secondary)">Sin préstamos registrados.</div>`;
+    return;
+  }
+  area.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Cliente</th><th>Capital</th><th>Tasa</th><th>Pendiente</th><th>Cuota</th><th>Estado</th><th>Fecha</th></tr></thead>
+        <tbody>${(data as any[]).map(p => `<tr>
+          <td class="mono txt-muted txt-xs">#${p.id}</td>
+          <td><strong>${p.cliente?.nombre||'?'} ${p.cliente?.apellido||''}</strong><br>
+              <span class="mono txt-xs txt-muted">${p.cliente?.cedula||''}</span></td>
+          <td class="mono txt-sm">${formatCOP(p.monto_base)}</td>
+          <td class="mono txt-sm" style="color:var(--col-amber)">${p.tasa_interes}%</td>
+          <td class="mono txt-sm" style="color:var(--col-red)">${formatCOP(p.saldo_pendiente)}</td>
+          <td class="mono txt-sm" style="color:var(--col-blue)">${formatCOP(p.monto_cuota)}</td>
+          <td><span class="badge badge-${p.estado}">${p.estado.toUpperCase()}</span></td>
+          <td class="mono txt-xs txt-muted">${formatDateShort(p.fecha_inicio)}</td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+/* ─── EXPORTAR ──────────────────────────────────────────────────────────── */
+async function exportarExcel() {
+  const btn = document.getElementById('btn-export') as HTMLButtonElement;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Generando...'; }
+  try {
+    const res = await fetch('http://localhost:8000/api/admin/exportar-reporte', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) throw new Error();
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `cobradiario_${new Date().toISOString().slice(0,10)}.xlsx`;
+    a.click();
+  } catch {
+    alert('Error al exportar. Instala pandas y openpyxl:\npip install pandas openpyxl');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬇ Exportar Excel'; }
+  }
+}
+
+/* ─── Acciones Clientes ─────────────────────────────────────────────────── */
+(window as any).verCliente = async (id: number) => {
+  document.getElementById('modal-det')!.style.display = 'flex';
+  const body = document.getElementById('det-body')!;
+  body.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  const { data: c } = await adminApi.getCliente(token, id);
+  if (!c) { body.innerHTML = '<div class="alert alert-error">Error al cargar</div>'; return; }
+  const misP = cachePrestamos.filter(p => p.cliente_id === id);
+  body.innerHTML = `
+    <div class="detail-row"><span class="detail-label">Cédula</span><span class="detail-value mono">${c.cedula}</span></div>
+    <div class="detail-row"><span class="detail-label">Nombre</span><span class="detail-value"><strong>${c.nombre} ${c.apellido}</strong></span></div>
+    <div class="detail-row"><span class="detail-label">Teléfono</span><span class="detail-value">${c.telefono||'—'}</span></div>
+    <div class="detail-row"><span class="detail-label">Dirección</span><span class="detail-value">${c.direccion||'—'}</span></div>
+    <div class="detail-row"><span class="detail-label">Cobrador</span><span class="detail-value">${(c as any).cobrador?.nombre_completo||'Sin asignar'}</span></div>
+    <div class="detail-row"><span class="detail-label">Registrado</span><span class="detail-value mono txt-sm">${formatDateShort(c.creado_en)}</span></div>
+    ${c.notas_admin    ? `<div class="detail-row"><span class="detail-label">📌 Notas Admin</span><div class="notes-box">${c.notas_admin}</div></div>` : ''}
+    ${c.notas_cobrador ? `<div class="detail-row"><span class="detail-label">📝 Notas Cobrador</span><div class="notes-box cobrador">${c.notas_cobrador}</div></div>` : ''}
+    <hr class="divider"/>
+    <div class="section-title">Préstamos (${misP.length})</div>
+    ${misP.length ? misP.map(p => `
+      <div class="card" style="margin-bottom:.75rem;padding:1rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem">
+          <span class="mono txt-sm">#${p.id}</span>
+          <span class="badge badge-${p.estado}">${p.estado.toUpperCase()}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem;font-size:.82rem">
+          <div><div class="txt-muted txt-xs">Capital</div><strong class="mono">${formatCOP(p.monto_base)}</strong></div>
+          <div><div class="txt-muted txt-xs">Interés</div><strong style="color:var(--col-amber)">${p.tasa_interes}%</strong></div>
+          <div><div class="txt-muted txt-xs">Total</div><strong class="mono">${formatCOP(p.saldo_total)}</strong></div>
+          <div><div class="txt-muted txt-xs">Pendiente</div><strong class="mono" style="color:var(--col-red)">${formatCOP(p.saldo_pendiente)}</strong></div>
+        </div>
+      </div>`).join('') : '<p class="txt-muted txt-sm">Sin préstamos registrados</p>'}`;
+};
+
+(window as any).editarCliente = async (id: number) => {
+  syncSelectCobrador();
+  const { data: c } = await adminApi.getCliente(token, id);
+  if (!c) return;
+  (document.getElementById('mc-id')      as HTMLInputElement   ).value = String(id);
+  (document.getElementById('mc-title')   as HTMLElement        ).textContent = 'Editar Cliente';
+  (document.getElementById('mc-cedula')  as HTMLInputElement   ).value = c.cedula;
+  (document.getElementById('mc-nombre')  as HTMLInputElement   ).value = c.nombre;
+  (document.getElementById('mc-apellido')as HTMLInputElement   ).value = c.apellido;
+  (document.getElementById('mc-telefono')as HTMLInputElement   ).value = c.telefono||'';
+  (document.getElementById('mc-direccion')as HTMLInputElement  ).value = c.direccion||'';
+  (document.getElementById('mc-notas-admin')   as HTMLTextAreaElement).value = c.notas_admin||'';
+  (document.getElementById('mc-notas-cobrador')as HTMLTextAreaElement).value = c.notas_cobrador||'';
+  syncSelectCobrador(c.cobrador_id);
+  document.getElementById('mc-prestamo-wrap')!.style.display = 'none';
+  document.getElementById('mc-err')!.style.display = 'none';
+  document.getElementById('modal-cliente')!.style.display = 'flex';
+};
+
+(window as any).borrarCliente = async (id: number, nombre: string) => {
+  if (!confirm(`¿Desactivar a "${nombre}"?\nSe conserva el historial.`)) return;
+  const { error } = await adminApi.eliminarCliente(token, id);
+  if (error) { alert(error); return; }
+  mostrarMsg('cl-msg', '✓ Cliente desactivado', 'success');
+  await cargarClientes();
+};
+
+/* ─── Acciones Cobradores ───────────────────────────────────────────────── */
+(window as any).editarCobrador = (id: number) => {
+  const u = cacheUsuarios.find(x => x.id === id);
+  if (!u) return;
+  (document.getElementById('mco-id')     as HTMLInputElement   ).value = String(id);
+  (document.getElementById('mco-title')  as HTMLElement        ).textContent = 'Editar Usuario';
+  (document.getElementById('mco-user')   as HTMLInputElement   ).value = u.username;
+  (document.getElementById('mco-nombre') as HTMLInputElement   ).value = u.nombre_completo;
+  (document.getElementById('mco-pass')   as HTMLInputElement   ).value = '';
+  (document.getElementById('mco-rol')    as HTMLSelectElement  ).value = u.rol;
+  (document.getElementById('mco-notas')  as HTMLTextAreaElement).value = u.notas_admin||'';
+  document.getElementById('mco-pass-hint')!.textContent = '(vacío = no cambiar)';
+  document.getElementById('mco-err')!.style.display = 'none';
+  document.getElementById('modal-cobrador')!.style.display = 'flex';
+};
+
+(window as any).borrarCobrador = async (id: number, nombre: string) => {
+  const u = cacheUsuarios.find(x => x.id === id);
+  if (u?.rol === 'admin') { alert('No se puede eliminar un administrador.'); return; }
+  if (!confirm(`¿Desactivar a "${nombre}"?`)) return;
+  const { error } = await adminApi.eliminarUsuario(token, id);
+  if (error) { alert(error); return; }
+  mostrarMsg('co-msg', '✓ Usuario desactivado', 'success');
+  await cargarCobradores();
+};
+
+/* ─── Abrir modales ─────────────────────────────────────────────────────── */
+function abrirCliente() {
+  syncSelectCobrador();
+  (document.getElementById('mc-id') as HTMLInputElement).value = '';
+  (document.getElementById('mc-title') as HTMLElement).textContent = 'Nuevo Cliente';
+  ['mc-cedula','mc-nombre','mc-apellido','mc-telefono','mc-direccion','mc-p-notas'].forEach(x =>
+    (document.getElementById(x) as HTMLInputElement).value = '');
+  (document.getElementById('mc-notas-admin')    as HTMLTextAreaElement).value = '';
+  (document.getElementById('mc-notas-cobrador') as HTMLTextAreaElement).value = '';
+  (document.getElementById('mc-crear-p') as HTMLInputElement).checked = false;
+  document.getElementById('mc-prestamo-form')!.style.display = 'none';
+  document.getElementById('mc-prestamo-wrap')!.style.display = 'block';
+  document.getElementById('mc-calc')!.style.display = 'none';
+  document.getElementById('mc-err')!.style.display = 'none';
+  document.getElementById('modal-cliente')!.style.display = 'flex';
+}
+
+function abrirCobrador() {
+  (document.getElementById('mco-id')     as HTMLInputElement   ).value = '';
+  (document.getElementById('mco-title')  as HTMLElement        ).textContent = 'Nuevo Cobrador';
+  (document.getElementById('mco-user')   as HTMLInputElement   ).value = '';
+  (document.getElementById('mco-nombre') as HTMLInputElement   ).value = '';
+  (document.getElementById('mco-pass')   as HTMLInputElement   ).value = '';
+  (document.getElementById('mco-rol')    as HTMLSelectElement  ).value = 'cobrador';
+  (document.getElementById('mco-notas')  as HTMLTextAreaElement).value = '';
+  document.getElementById('mco-pass-hint')!.textContent = '';
+  document.getElementById('mco-err')!.style.display = 'none';
+  document.getElementById('modal-cobrador')!.style.display = 'flex';
+}
+
+function abrirPrestamo() {
+  (document.getElementById('mp-monto') as HTMLInputElement ).value = '';
+  (document.getElementById('mp-tasa')  as HTMLInputElement ).value = '';
+  (document.getElementById('mp-cuotas')as HTMLInputElement ).value = '30';
+  (document.getElementById('mp-notas') as HTMLInputElement ).value = '';
+  (document.getElementById('mp-cliente')as HTMLSelectElement).value = '';
+  document.getElementById('mp-calc')!.style.display = 'none';
+  document.getElementById('mp-err')!.style.display = 'none';
+  document.getElementById('modal-prestamo')!.style.display = 'flex';
+}
+
+/* ─── Cerrar modales ────────────────────────────────────────────────────── */
+(window as any).closeModal = (id: string) => {
+  const el = document.getElementById(id);
+  if (el) el.style.display = 'none';
+};
+document.querySelectorAll('.modal-backdrop').forEach(bd =>
+  bd.addEventListener('click', e => { if (e.target === bd) (bd as HTMLElement).style.display = 'none'; })
+);
+
+/* ─── Calc preview ──────────────────────────────────────────────────────── */
+function bindCalc(mId: string, tId: string, cId: string, pId: string) {
+  [mId,tId,cId].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
+    const m = parseFloat((document.getElementById(mId) as HTMLInputElement).value)||0;
+    const t = parseFloat((document.getElementById(tId) as HTMLInputElement).value)||0;
+    const c = parseInt((document.getElementById(cId)  as HTMLInputElement).value)||30;
+    const prev = document.getElementById(pId)!;
+    if (m>0 && t>=0) {
+      const { ganancia, total, cuotaDia } = calcPrestamo(m,t,c);
+      prev.style.display = 'grid';
+      prev.innerHTML = `
+        <div class="calc-item"><span class="lbl">Ganancia</span><span class="val" style="color:var(--col-green)">+ ${formatCOP(ganancia)}</span></div>
+        <div class="calc-item"><span class="lbl">Total a Cobrar</span><span class="val">${formatCOP(total)}</span></div>
+        <div class="calc-item"><span class="lbl">Cuota Diaria</span><span class="val" style="color:var(--col-blue)">${formatCOP(cuotaDia)}</span></div>`;
+    } else prev.style.display='none';
+  }));
+}
+bindCalc('mc-p-monto','mc-p-tasa','mc-p-cuotas','mc-calc');
+bindCalc('mp-monto','mp-tasa','mp-cuotas','mp-calc');
+
+document.getElementById('mc-crear-p')?.addEventListener('change', e =>
+  document.getElementById('mc-prestamo-form')!.style.display =
+    (e.target as HTMLInputElement).checked ? 'block' : 'none'
+);
+
+/* ─── Guardar Cliente ───────────────────────────────────────────────────── */
+document.getElementById('mc-save')?.addEventListener('click', async () => {
+  const id  = (document.getElementById('mc-id') as HTMLInputElement).value;
+  const err = document.getElementById('mc-err')!;
+  err.style.display = 'none';
+  const payload: any = {
+    cedula:    (document.getElementById('mc-cedula')    as HTMLInputElement).value.trim(),
+    nombre:    (document.getElementById('mc-nombre')    as HTMLInputElement).value.trim(),
+    apellido:  (document.getElementById('mc-apellido')  as HTMLInputElement).value.trim(),
+    telefono:  (document.getElementById('mc-telefono')  as HTMLInputElement).value.trim()||undefined,
+    direccion: (document.getElementById('mc-direccion') as HTMLInputElement).value.trim()||undefined,
+    cobrador_id: parseInt((document.getElementById('mc-cobrador') as HTMLSelectElement).value)||undefined,
+    notas_admin:    (document.getElementById('mc-notas-admin')    as HTMLTextAreaElement).value.trim()||undefined,
+    notas_cobrador: (document.getElementById('mc-notas-cobrador') as HTMLTextAreaElement).value.trim()||undefined,
+  };
+  if (!payload.cedula||!payload.nombre||!payload.apellido) {
+    err.textContent='Cédula, nombre y apellido son obligatorios'; err.style.display='block'; return;
+  }
+  if (!id) {
+    if ((document.getElementById('mc-crear-p') as HTMLInputElement).checked) {
+      const pm = parseFloat((document.getElementById('mc-p-monto') as HTMLInputElement).value);
+      const pt = parseFloat((document.getElementById('mc-p-tasa')  as HTMLInputElement).value);
+      const pc = parseInt((document.getElementById('mc-p-cuotas')  as HTMLInputElement).value)||30;
+      const pn = (document.getElementById('mc-p-notas') as HTMLInputElement).value.trim();
+      if (!pm||pm<=0||isNaN(pt)||pt<0) { err.textContent='Revisa los datos del préstamo'; err.style.display='block'; return; }
+      payload.primer_prestamo = { monto_base:pm, tasa_interes:pt, cuotas_totales:pc, notas:pn||undefined };
+    }
+  }
+  const btn = document.getElementById('mc-save') as HTMLButtonElement;
+  btn.disabled=true; btn.textContent='Guardando...';
+  const { error } = id
+    ? await adminApi.actualizarCliente(token, parseInt(id), payload)
+    : await adminApi.crearCliente(token, payload);
+  btn.disabled=false; btn.textContent='Guardar Cliente';
+  if (error) { err.textContent=error; err.style.display='block'; return; }
+  closeModal('modal-cliente');
+  mostrarMsg('cl-msg', id?'✓ Cliente actualizado':'✓ Cliente creado', 'success');
+  await Promise.all([cargarClientes(), cargarDashboard()]);
+});
+
+/* ─── Guardar Cobrador ──────────────────────────────────────────────────── */
+document.getElementById('mco-save')?.addEventListener('click', async () => {
+  const id  = (document.getElementById('mco-id') as HTMLInputElement).value;
+  const err = document.getElementById('mco-err')!;
+  err.style.display = 'none';
+  const pass = (document.getElementById('mco-pass') as HTMLInputElement).value;
+  const payload: any = {
+    username:        (document.getElementById('mco-user')   as HTMLInputElement).value.trim(),
+    nombre_completo: (document.getElementById('mco-nombre') as HTMLInputElement).value.trim(),
+    rol:             (document.getElementById('mco-rol')    as HTMLSelectElement).value,
+    notas_admin:     (document.getElementById('mco-notas')  as HTMLTextAreaElement).value.trim()||undefined,
+  };
+  if (!id&&!pass) { err.textContent='La contraseña es obligatoria'; err.style.display='block'; return; }
+  if (pass) payload.password = pass;
+  const btn = document.getElementById('mco-save') as HTMLButtonElement;
+  btn.disabled=true; btn.textContent='Guardando...';
+  const { error } = id
+    ? await adminApi.actualizarUsuario(token, parseInt(id), payload)
+    : await adminApi.crearUsuario(token, payload);
+  btn.disabled=false; btn.textContent='Guardar';
+  if (error) { err.textContent=error; err.style.display='block'; return; }
+  closeModal('modal-cobrador');
+  mostrarMsg('co-msg', id?'✓ Usuario actualizado':'✓ Usuario creado', 'success');
+  await cargarCobradores();
+});
+
+/* ─── Guardar Préstamo ──────────────────────────────────────────────────── */
+document.getElementById('mp-save')?.addEventListener('click', async () => {
+  const err = document.getElementById('mp-err')!;
+  err.style.display = 'none';
+  const cid    = parseInt((document.getElementById('mp-cliente') as HTMLSelectElement).value);
+  const monto  = parseFloat((document.getElementById('mp-monto') as HTMLInputElement).value);
+  const tasa   = parseFloat((document.getElementById('mp-tasa')  as HTMLInputElement).value);
+  const cuotas = parseInt((document.getElementById('mp-cuotas')  as HTMLInputElement).value)||30;
+  const notas  = (document.getElementById('mp-notas') as HTMLInputElement).value.trim();
+  if (!cid)        { err.textContent='Selecciona un cliente'; err.style.display='block'; return; }
+  if (!monto||monto<=0) { err.textContent='Monto inválido'; err.style.display='block'; return; }
+  if (isNaN(tasa)||tasa<0) { err.textContent='Tasa inválida'; err.style.display='block'; return; }
+  const btn = document.getElementById('mp-save') as HTMLButtonElement;
+  btn.disabled=true; btn.textContent='Creando...';
+  const { error } = await adminApi.crearPrestamo(token, { cliente_id:cid, monto_base:monto, tasa_interes:tasa, cuotas_totales:cuotas, notas:notas||undefined });
+  btn.disabled=false; btn.textContent='Crear Préstamo';
+  if (error) { err.textContent=error; err.style.display='block'; return; }
+  closeModal('modal-prestamo');
+  await Promise.all([cargarPrestamos(), cargarDashboard()]);
+});
+
+/* ─── Util msg ──────────────────────────────────────────────────────────── */
+function mostrarMsg(elId: string, msg: string, tipo: 'success'|'error') {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.innerHTML = `<div class="alert alert-${tipo}">${msg}</div>`;
+  setTimeout(() => { if (el) el.innerHTML = ''; }, 3500);
+}
+</script>

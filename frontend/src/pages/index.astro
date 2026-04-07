@@ -1,0 +1,94 @@
+---
+import MainLayout from '../layouts/MainLayout.astro';
+---
+<MainLayout title="Inicio" showShell={false}>
+  <div class="portal-page">
+    <div class="portal-hero">
+      <div class="portal-brand">
+        <div class="brand-ring">◈</div>
+        <h1>CobraDiario</h1>
+        <p>Sistema de gestión de préstamos y cobros diarios</p>
+      </div>
+
+      <div class="portal-grid">
+        <a href="/cliente" class="pcard pcard-green">
+          <div class="pcard-icon">👤</div>
+          <div class="pcard-body">
+            <h2>Soy Cliente</h2>
+            <p>Consulta tu saldo y abonos usando tu número de cédula</p>
+          </div>
+          <span class="pcard-arrow">→</span>
+        </a>
+
+        <a href="/cobrador" class="pcard pcard-blue">
+          <div class="pcard-icon">📋</div>
+          <div class="pcard-body">
+            <h2>Soy Cobrador</h2>
+            <p>Accede a tu cartera y registra los cobros del día</p>
+          </div>
+          <span class="pcard-arrow">→</span>
+        </a>
+
+        <a href="/admin" class="pcard pcard-amber">
+          <div class="pcard-icon">⚡</div>
+          <div class="pcard-body">
+            <h2>Administrador</h2>
+            <p>Dashboard, préstamos, cobradores y reportes</p>
+          </div>
+          <span class="pcard-arrow">→</span>
+        </a>
+      </div>
+
+      <p class="portal-foot mono txt-muted txt-xs">CobraDiario v2.0 · Pesos Colombianos (COP)</p>
+    </div>
+  </div>
+</MainLayout>
+
+<style>
+.portal-page { padding-top: 4rem; }
+.portal-hero { max-width: 780px; width: 100%; margin: 0 auto; position: relative; z-index: 1; }
+.portal-brand { text-align: center; margin-bottom: 2.5rem; }
+.brand-ring {
+  display: inline-block; font-size: 2.8rem;
+  color: var(--col-green);
+  animation: pulse 2.5s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+.portal-brand h1 {
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  background: linear-gradient(130deg, var(--txt-primary) 40%, var(--col-blue));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  margin-bottom: 0.5rem;
+}
+.portal-brand p { color: var(--txt-secondary); font-size: 0.95rem; }
+.portal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1.1rem; }
+.pcard {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 1.75rem;
+  text-decoration: none; color: inherit;
+  display: flex; flex-direction: column; gap: 0.9rem;
+  position: relative; overflow: hidden;
+  transition: all 0.18s;
+  cursor: pointer;
+}
+.pcard::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2.5px;
+  border-radius: var(--r-xl) var(--r-xl) 0 0; opacity: 0; transition: opacity 0.18s;
+}
+.pcard:hover { transform: translateY(-5px); box-shadow: var(--shadow-lg); }
+.pcard:hover::after { opacity: 1; }
+.pcard-green::after { background: linear-gradient(90deg, var(--col-green), #1ab87a); }
+.pcard-green:hover  { border-color: rgba(48,212,156,.3); }
+.pcard-blue::after  { background: linear-gradient(90deg, var(--col-blue), #1a6fd4); }
+.pcard-blue:hover   { border-color: rgba(64,152,247,.3); }
+.pcard-amber::after { background: linear-gradient(90deg, var(--col-amber), #d4821a); }
+.pcard-amber:hover  { border-color: rgba(245,166,35,.3); }
+.pcard-icon { font-size: 1.9rem; line-height: 1; }
+.pcard-body h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+.pcard-body p { font-size: 0.83rem; color: var(--txt-secondary); line-height: 1.5; }
+.pcard-arrow { color: var(--txt-muted); align-self: flex-end; margin-top: auto; font-size: 1.15rem; transition: transform 0.18s, color 0.18s; }
+.pcard:hover .pcard-arrow { transform: translateX(4px); color: var(--txt-secondary); }
+.portal-foot { text-align: center; margin-top: 2.5rem; }
+</style>

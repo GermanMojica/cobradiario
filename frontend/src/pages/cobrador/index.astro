@@ -1,0 +1,280 @@
+---
+import MainLayout from '../../layouts/MainLayout.astro';
+---
+<MainLayout title="Cobrador" showShell={true}>
+
+<!-- Login -->
+<div id="login-panel">
+  <div class="login-wrap">
+    <a href="/" class="btn btn-ghost btn-sm" style="margin-bottom:1.5rem">← Volver</a>
+    <div class="card" style="max-width:380px;width:100%">
+      <div style="text-align:center;margin-bottom:1.5rem">
+        <div style="font-size:2rem;margin-bottom:.5rem">📋</div>
+        <h1 style="font-size:1.4rem">Portal Cobrador</h1>
+        <p class="txt-muted txt-sm" style="margin-top:.3rem">Accede con tus credenciales</p>
+      </div>
+      <div id="login-err" class="alert alert-error" style="display:none"></div>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:.9rem">
+        <div class="form-group"><label class="form-label">Usuario</label><input type="text" id="u-user" class="form-input" autocomplete="username" /></div>
+        <div class="form-group"><label class="form-label">Contraseña</label><input type="password" id="u-pass" class="form-input" /></div>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="justify-content:center;padding:.8rem">Ingresar</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Dashboard Cobrador -->
+<div id="cob-panel" style="display:none">
+  <div class="page-header">
+    <h1>Mi Cartera</h1>
+    <div id="resumen-hoy-mini"></div>
+  </div>
+  <div style="margin-bottom:1rem">
+    <input type="text" id="cl-search" class="form-input" placeholder="Buscar cliente por nombre o cédula..." style="max-width:300px" />
+  </div>
+  <div id="cl-loading" class="loading"><div class="spinner"></div> Cargando...</div>
+  <div id="cl-list"></div>
+</div>
+
+<!-- Modal: Registrar Pago -->
+<div id="modal-pago" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Registrar Abono</h3>
+      <button class="btn btn-ghost btn-icon" id="close-pago-modal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="pago-prestamo-info"></div>
+      <div id="pago-err" class="alert alert-error" style="display:none;margin-top:.75rem"></div>
+      <div id="pago-ok"  class="alert alert-success" style="display:none;margin-top:.75rem"></div>
+      <div class="form-group" style="margin-top:1rem">
+        <label class="form-label">Monto a Abonar (COP)</label>
+        <input type="number" id="pago-monto" class="form-input mono" step="100" style="font-size:1.25rem;text-align:center" />
+        <span id="pago-hint" class="txt-sm txt-muted" style="margin-top:.25rem"></span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notas</label>
+        <input type="text" id="pago-notas" class="form-input" placeholder="Ej: Pago completo del día" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancel-pago">Cancelar</button>
+      <button class="btn btn-success" id="confirm-pago">✓ Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Notas Cobrador -->
+<div id="modal-notas" class="modal-backdrop" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Actualizar Mis Notas</h3>
+      <button class="btn btn-ghost btn-icon" onclick="document.getElementById('modal-notas').style.display='none'">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="notas-admin-box" style="margin-bottom:1rem"></div>
+      <div class="form-group">
+        <label class="form-label">📝 Mis Notas del Cliente</label>
+        <textarea id="notas-cobrador-input" class="form-input form-textarea" placeholder="Novedades sobre el cliente..." style="min-height:100px"></textarea>
+      </div>
+      <input type="hidden" id="notas-cliente-id" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-notas').style.display='none'">Cancelar</button>
+      <button class="btn btn-primary" id="save-notas">Guardar Notas</button>
+    </div>
+  </div>
+</div>
+
+</MainLayout>
+
+<style>
+.login-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:70vh; }
+.cl-card { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--r-lg); margin-bottom:.75rem; overflow:hidden; }
+.cl-card-header { padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; cursor:pointer; transition:background .13s; }
+.cl-card-header:hover { background:var(--bg-card-hover); }
+.cl-avatar { width:40px;height:40px;border-radius:50%;background:var(--col-blue-dim);border:1px solid rgba(64,152,247,.3);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:.78rem;font-weight:600;color:var(--col-blue);flex-shrink:0; }
+.cl-info { flex:1;min-width:0; }
+.cl-name { font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.cl-sub  { font-size:.78rem;color:var(--txt-secondary);margin-top:.1rem; }
+.cl-actions { display:flex;gap:.4rem;align-items:center;flex-shrink:0; }
+.cl-prestamos { border-top:1px solid var(--border); padding:1rem 1.25rem; background:var(--bg-surface); }
+.prestamo-row { display:flex;align-items:center;justify-content:space-between;padding:.75rem;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-md);margin-bottom:.5rem;flex-wrap:wrap;gap:.5rem; }
+.prestamo-row:last-child { margin-bottom:0; }
+.pr-stats { display:flex;gap:1.25rem;flex-wrap:wrap;align-items:center;font-size:.82rem; }
+.resumen-pill { background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:.5rem 1rem;display:flex;gap:1.5rem;font-size:.82rem; }
+</style>
+
+<script>
+  import { authApi, cobradorApi, formatCOP, formatDateShort } from '../../lib/api.ts';
+  import type { Cliente, Prestamo } from '../../lib/api.ts';
+
+  function getAuth() { try { return JSON.parse(localStorage.getItem('cobradiario_auth') || 'null'); } catch { return null; } }
+  function setAuth(d: any) { localStorage.setItem('cobradiario_auth', JSON.stringify(d)); }
+
+  let token = '';
+  let allClientes: Cliente[] = [];
+  let selectedPrestamoId = 0;
+  let selectedSaldo = 0;
+
+  const auth = getAuth();
+  if (auth?.token && (auth?.rol === 'cobrador' || auth?.rol === 'admin')) {
+    token = auth.token;
+    initDashboard();
+  }
+
+  // ── Login ─────────────────────────────────────────────────────────────────
+  document.getElementById('login-form')!.addEventListener('submit', async e => {
+    e.preventDefault();
+    const u = (document.getElementById('u-user') as HTMLInputElement).value;
+    const p = (document.getElementById('u-pass') as HTMLInputElement).value;
+    const btn = document.getElementById('login-btn') as HTMLButtonElement;
+    const err = document.getElementById('login-err')!;
+    btn.disabled = true; btn.textContent = 'Verificando...'; err.style.display = 'none';
+    const { data, error } = await authApi.login(u, p);
+    btn.disabled = false; btn.textContent = 'Ingresar';
+    if (error || !data) { err.textContent = error || 'Error'; err.style.display = 'block'; return; }
+    if (!['cobrador','admin'].includes(data.rol)) { err.textContent = 'Acceso denegado'; err.style.display = 'block'; return; }
+    token = data.access_token;
+    setAuth({ token, rol: data.rol, nombre: data.nombre, user_id: data.user_id });
+    window.location.reload();
+  });
+
+  // ── Dashboard ─────────────────────────────────────────────────────────────
+  async function initDashboard() {
+    document.getElementById('login-panel')!.style.display = 'none';
+    document.getElementById('cob-panel')!.style.display = 'block';
+    const [cobRes, clRes] = await Promise.all([cobradorApi.getCobrosHoy(token), cobradorApi.getMisClientes(token)]);
+    document.getElementById('cl-loading')!.style.display = 'none';
+
+    // Resumen hoy
+    if (cobRes.data) {
+      const r = cobRes.data;
+      document.getElementById('resumen-hoy-mini')!.innerHTML = `
+        <div class="resumen-pill">
+          <span><span class="txt-muted txt-sm">Cobros hoy:</span> <strong class="mono">${r.cantidad_cobros}</strong></span>
+          <span><span class="txt-muted txt-sm">Total:</span> <strong class="mono" style="color:var(--col-green)">${formatCOP(r.total_cobrado)}</strong></span>
+        </div>
+      `;
+    }
+
+    if (clRes.data) {
+      allClientes = clRes.data;
+      renderClientes(allClientes);
+    }
+  }
+
+  function renderClientes(clientes: Cliente[]) {
+    const el = document.getElementById('cl-list')!;
+    if (!clientes.length) { el.innerHTML = '<div class="card" style="text-align:center;padding:3rem;color:var(--txt-secondary)">No tienes clientes asignados</div>'; return; }
+    el.innerHTML = clientes.map(c => `
+      <div class="cl-card fade-in" id="card-${c.id}">
+        <div class="cl-card-header" onclick="togglePrestamos(${c.id})">
+          <div class="cl-avatar">${c.nombre[0]}${c.apellido[0]}</div>
+          <div class="cl-info">
+            <div class="cl-name">${c.nombre} ${c.apellido}</div>
+            <div class="cl-sub mono">C.I. ${c.cedula}${c.telefono ? ' · ' + c.telefono : ''}</div>
+          </div>
+          <div class="cl-actions">
+            <button class="btn btn-ghost btn-xs" onclick="event.stopPropagation(); openNotasModal(${c.id})">📝 Notas</button>
+            <span style="color:var(--txt-muted);font-size:.9rem" id="arrow-${c.id}">▾</span>
+          </div>
+        </div>
+        ${c.notas_admin ? `<div style="padding:.5rem 1.25rem;border-top:1px solid var(--border)"><div class="notes-box">${c.notas_admin}</div></div>` : ''}
+        <div id="prestamos-${c.id}" class="cl-prestamos" style="display:none"></div>
+      </div>
+    `).join('');
+  }
+
+  (window as any).togglePrestamos = async (id: number) => {
+    const el = document.getElementById(`prestamos-${id}`)!;
+    const arrow = document.getElementById(`arrow-${id}`)!;
+    if (el.style.display === 'block') { el.style.display = 'none'; arrow.textContent = '▾'; return; }
+    el.style.display = 'block'; arrow.textContent = '▴';
+    el.innerHTML = '<div class="loading" style="padding:.75rem"><div class="spinner"></div></div>';
+    const { data, error } = await cobradorApi.getPrestamosCliente(token, id);
+    if (error || !data?.length) {
+      el.innerHTML = `<p class="txt-muted txt-sm">${error || 'Sin préstamos activos'}</p>`;
+      return;
+    }
+    el.innerHTML = data.map((p: Prestamo) => `
+      <div class="prestamo-row">
+        <div class="pr-stats">
+          <span class="mono txt-sm">#${p.id}</span>
+          <span><span class="txt-muted">Pendiente:</span> <strong class="mono" style="color:var(--col-red)">${formatCOP(p.saldo_pendiente)}</strong></span>
+          <span><span class="txt-muted">Cuota:</span> <strong class="mono" style="color:var(--col-blue)">${formatCOP(p.monto_cuota)}</strong></span>
+          <span class="badge badge-${p.estado}">${p.estado.toUpperCase()}</span>
+        </div>
+        <button class="btn btn-success btn-sm" onclick="abrirPago(${p.id}, ${p.saldo_pendiente}, ${p.monto_cuota})">+ Abonar</button>
+      </div>
+    `).join('');
+  };
+
+  // ── Notas Modal ───────────────────────────────────────────────────────────
+  (window as any).openNotasModal = (clienteId: number) => {
+    const cliente = allClientes.find(c => c.id === clienteId);
+    if (!cliente) return;
+    (document.getElementById('notas-cliente-id') as HTMLInputElement).value = String(clienteId);
+    (document.getElementById('notas-cobrador-input') as HTMLTextAreaElement).value = cliente.notas_cobrador || '';
+    const adminBox = document.getElementById('notas-admin-box')!;
+    if (cliente.notas_admin) {
+      adminBox.innerHTML = `<div class="notes-box" style="margin-bottom:.25rem"><strong>📌 Instrucciones del Admin:</strong><br>${cliente.notas_admin}</div>`;
+    } else { adminBox.innerHTML = ''; }
+    document.getElementById('modal-notas')!.style.display = 'flex';
+  };
+
+  document.getElementById('save-notas')?.addEventListener('click', async () => {
+    const id    = parseInt((document.getElementById('notas-cliente-id') as HTMLInputElement).value);
+    const notas = (document.getElementById('notas-cobrador-input') as HTMLTextAreaElement).value;
+    const { error } = await cobradorApi.actualizarNotas(token, id, notas);
+    if (error) { alert(error); return; }
+    const c = allClientes.find(c => c.id === id);
+    if (c) c.notas_cobrador = notas;
+    document.getElementById('modal-notas')!.style.display = 'none';
+  });
+
+  // ── Pago Modal ────────────────────────────────────────────────────────────
+  (window as any).abrirPago = (prestamoId: number, saldo: number, cuota: number) => {
+    selectedPrestamoId = prestamoId; selectedSaldo = saldo;
+    const info = document.getElementById('pago-prestamo-info')!;
+    info.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;background:var(--bg-surface);border-radius:var(--r-md);padding:.9rem;margin-bottom:.25rem">
+        <div><span class="txt-muted txt-xs">Préstamo</span><div class="mono txt-sm">#${prestamoId}</div></div>
+        <div><span class="txt-muted txt-xs">Pendiente</span><div class="mono txt-sm" style="color:var(--col-red)">${formatCOP(saldo)}</div></div>
+        <div><span class="txt-muted txt-xs">Cuota</span><div class="mono txt-sm" style="color:var(--col-blue)">${formatCOP(cuota)}</div></div>
+      </div>`;
+    (document.getElementById('pago-monto') as HTMLInputElement).value = String(cuota);
+    document.getElementById('pago-hint')!.textContent = `Cuota: ${formatCOP(cuota)} · Máx: ${formatCOP(saldo)}`;
+    document.getElementById('pago-notas')!.setAttribute('value', '');
+    document.getElementById('pago-err')!.style.display = 'none';
+    document.getElementById('pago-ok')!.style.display = 'none';
+    document.getElementById('modal-pago')!.style.display = 'flex';
+    (document.getElementById('pago-monto') as HTMLInputElement).select();
+  };
+
+  document.getElementById('close-pago-modal')!.addEventListener('click', () => document.getElementById('modal-pago')!.style.display = 'none');
+  document.getElementById('cancel-pago')!.addEventListener('click', () => document.getElementById('modal-pago')!.style.display = 'none');
+
+  document.getElementById('confirm-pago')!.addEventListener('click', async () => {
+    const monto = parseFloat((document.getElementById('pago-monto') as HTMLInputElement).value);
+    const notas = (document.getElementById('pago-notas') as HTMLInputElement).value;
+    const errEl = document.getElementById('pago-err')!;
+    const okEl  = document.getElementById('pago-ok')!;
+    const btn   = document.getElementById('confirm-pago') as HTMLButtonElement;
+    errEl.style.display = 'none';
+    if (!monto || monto <= 0) { errEl.textContent = 'Monto inválido'; errEl.style.display = 'block'; return; }
+    if (monto > selectedSaldo) { errEl.textContent = `Supera el saldo (${formatCOP(selectedSaldo)})`; errEl.style.display = 'block'; return; }
+    btn.disabled = true; btn.textContent = 'Registrando...';
+    const { error } = await cobradorApi.registrarPago(token, { prestamo_id: selectedPrestamoId, monto_abonado: monto, notas: notas || undefined });
+    btn.disabled = false; btn.textContent = '✓ Confirmar';
+    if (error) { errEl.textContent = error; errEl.style.display = 'block'; return; }
+    okEl.textContent = `✓ Abono de ${formatCOP(monto)} registrado`; okEl.style.display = 'block';
+    setTimeout(() => { document.getElementById('modal-pago')!.style.display = 'none'; initDashboard(); }, 1500);
+  });
+
+  // ── Búsqueda ──────────────────────────────────────────────────────────────
+  document.getElementById('cl-search')?.addEventListener('input', e => {
+    const q = (e.target as HTMLInputElement).value.toLowerCase();
+    renderClientes(allClientes.filter(c => `${c.nombre} ${c.apellido} ${c.cedula}`.toLowerCase().includes(q)));
+  });
+</script>
